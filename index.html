@@ -794,7 +794,7 @@ RC.music = (() => {
       if (this.time >= c.nextAttack && this.attack(i)) c.nextAttack = me.cdUntil + rand(c.diff.wait[0], c.diff.wait[1]);
     }
 
-    text(txt, x, y, color, size) { this.fx.push({ type: "text", txt, x, y, color, size: size || 46, age: 0, life: 800 }); }
+    text(txt, x, y, color, size) { this.fx.push({ type: "text", txt, x, y, color, size: size || 46, age: 0, life: /^[+-]/.test(txt) ? 800 : 950 }); }
     burst(x, y) {
       for (let k = 0; k < 16; k++) this.fx.push({ type: "bit", x, y, vx: rand(-420, 420), vy: rand(-520, 160), color: pick(["#ffd21f", "#fff", "#ff5a1f", "#e8352a"]), age: 0, life: rand(300, 650) });
       this.fx.push({ type: "boom", x, y, age: 0, life: 220 });
@@ -806,7 +806,7 @@ RC.music = (() => {
       const t = shot.target, o = shot.owner, w = shot.w;
       shot.resolved = true;
       const dodging = t.state === "DODGING" && t.t >= R.dodge.from && t.t <= R.dodge.to;
-      if (dodging) { o.combo = 0; this.text(pick(RC.MISS_SHOUTS), t.x, 330, "#7fe3ff"); return; }
+      if (dodging) { o.combo = 0; this.text(pick(RC.MISS_SHOUTS), t.x, 345, "#7fe3ff"); return; }
       shot.dead = true;
       o.combo = this.time - o.lastHit < R.comboWindowMs ? o.combo + 1 : 1; o.lastHit = this.time; t.combo = 0;
       let dmg = w.damage;
@@ -820,8 +820,8 @@ RC.music = (() => {
       t.stun = w.effect === "stun" ? 350 : 0;
       t.set("REACTING"); RC.audio.play("hit");
       this.shake = 260; this.burst(shot.x, shot.y);
-      this.text("-" + dmg, t.x + 70 * t.dir, 390, "#ff4133", 58);
-      this.text(pick(RC.HIT_SHOUTS), t.x, 310, "#ffd21f");
+      this.text("-" + dmg, t.x + 95 * t.dir, 535, "#ff4133", 58);
+      this.text(pick(RC.HIT_SHOUTS), t.x, 345, "#ffd21f");
       if (o.combo >= 2) this.hooks.combo(o);
     }
 
@@ -916,9 +916,21 @@ RC.music = (() => {
           for (let k = 0; k < 20; k++) { const r = (k % 2 ? 45 : 110) * (1.2 - a * .4), q = k * Math.PI / 10; ctx.lineTo(e.x + Math.cos(q) * r, e.y + Math.sin(q) * r); }
           ctx.fill();
         } else {
-          ctx.globalAlpha = Math.min(1, a * 2.5); ctx.font = `900 ${e.size}px 'Pixelify Sans','Arial Black',Impact,sans-serif`; ctx.textAlign = "center";
-          ctx.lineWidth = 11; ctx.lineJoin = "round"; ctx.strokeStyle = "#140b22"; const y = e.y - e.age * .09;
-          ctx.strokeText(e.txt, e.x, y); ctx.fillStyle = e.color; ctx.fillText(e.txt, e.x, y);
+          /* k = px layar per satuan dunia; teks punya ukuran minimum agar terbaca di HP */
+          const T = ctx.getTransform(), k = T.a * (ctx.canvas.clientWidth || ctx.canvas.width) / ctx.canvas.width;
+          const shout = !/^[+-]/.test(e.txt), size = Math.min(92, Math.max(e.size, (shout ? 26 : 30) / k));
+          ctx.globalAlpha = Math.min(1, a * 3); ctx.font = `900 ${size}px 'Pixelify Sans','Arial Black',Impact,sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round"; ctx.strokeStyle = "#140b22";
+          const w = ctx.measureText(e.txt).width, half = w / 2 + size * .45, lo = -T.e / T.a + half + 8, hi = (ctx.canvas.width - T.e) / T.a - half - 8;
+          const x = Math.max(lo, Math.min(hi, e.x)), y = e.y - e.age * (shout ? .02 : .08);
+          const p = Math.min(1, e.age / 160), pop = .6 + .4 * p + Math.sin(p * Math.PI) * .18; /* efek pop */
+          ctx.save(); ctx.translate(x, y); ctx.scale(pop, pop);
+          if (shout) { /* balon komik dengan ekor ke arah kepala */
+            const h = size * 1.4; ctx.lineWidth = 9; ctx.fillStyle = e.color === "#ffd21f" ? "#ffd21f" : "#fff";
+            ctx.beginPath(); ctx.moveTo(-half + 18, -h / 2); ctx.lineTo(half - 18, -h / 2); ctx.lineTo(half, -h / 2 + 18); ctx.lineTo(half, h / 2 - 18); ctx.lineTo(half - 18, h / 2);
+            ctx.lineTo(20, h / 2); ctx.lineTo(0, h / 2 + 30); ctx.lineTo(-16, h / 2); ctx.lineTo(-half + 18, h / 2); ctx.lineTo(-half, h / 2 - 18); ctx.lineTo(-half, -h / 2 + 18); ctx.closePath();
+            ctx.stroke(); ctx.fill(); ctx.fillStyle = "#140b22"; ctx.fillText(e.txt, 0, 3);
+          } else { ctx.lineWidth = 14; ctx.strokeText(e.txt, 0, 0); ctx.fillStyle = e.color; ctx.fillText(e.txt, 0, 0); }
+          ctx.restore();
         }
         ctx.globalAlpha = 1;
       }
